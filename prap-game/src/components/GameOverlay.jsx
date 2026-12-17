@@ -1,20 +1,34 @@
-import { DIFFICULTIES, MATCH_DURATIONS } from "../game/constants.js";
+function formatOutcomeRuleLabel(clashType) {
+  switch (clashType) {
+    case "head-clash":
+      return "Rule: Front Head-to-Head Collision";
+    case "opponent":
+      return "Rule: Opponent Body Collision";
+    case "self":
+      return "Rule: Self Body Collision";
+    case "wall":
+      return "Rule: Arena Wall Collision";
+    case "double-crash":
+      return "Rule: Simultaneous Crash";
+    case "timer":
+      return "Rule: 0:00 Timer Length";
+    default:
+      return "Match Result";
+  }
+}
 
 /**
- * Modal overlay shown over the arena when idle, paused, or after a match ends.
+ * Modal overlay shown over the play board when idle, paused, or after a match ends.
  */
 export function GameOverlay({
   status,
   outcome,
   player,
   cpu,
-  difficultyId,
-  durationId,
-  onSelectDifficulty,
-  onSelectDuration,
   onStart,
   onResume,
   onRestart,
+  onOpenSettings,
 }) {
   if (status === "playing") {
     return null;
@@ -24,61 +38,19 @@ export function GameOverlay({
     return (
       <div className="board-overlay">
         <div className="overlay-card">
-          <span className="overlay-badge">Timed 2-Snake Battle</span>
-          <h2>Snake Fight: You vs CPU</h2>
-          <ul className="rules-list">
-            <li>
-              <strong>Head Clash:</strong> The <strong>shorter snake wins</strong>{" "}
-              a head-to-head collision! Equal lengths draw.
-            </li>
-            <li>
-              <strong>Body &amp; Wall Hit:</strong> Any head hitting a body or wall
-              loses immediately regardless of length.
-            </li>
-            <li>
-              <strong>Match Timer:</strong> Eat apples to grow — at{" "}
-              <strong>0:00</strong>, the <strong>longer snake wins</strong>!
-            </li>
-          </ul>
-
-          <div className="picker-group">
-            <span className="picker-label">Match Duration</span>
-            <div className="difficulty-picker" role="group" aria-label="Match duration">
-              {Object.values(MATCH_DURATIONS).map((dur) => (
-                <button
-                  key={dur.id}
-                  type="button"
-                  className={`diff-btn duration-btn ${
-                    durationId === dur.id ? "active" : ""
-                  }`}
-                  onClick={() => onSelectDuration(dur.id)}
-                >
-                  <span className="dur-time">{dur.label}</span>
-                  <span className="dur-sub">{dur.subtitle}</span>
-                </button>
-              ))}
-            </div>
+          <span className="overlay-badge">Ready to Play</span>
+          <h2>Arena Ready</h2>
+          <p className="overlay-sub">
+            Only the shorter snake wins a front head-to-head collision. Wall, self, or opponent body hits lose. Longer snake wins at 0:00.
+          </p>
+          <div className="overlay-actions">
+            <button type="button" className="primary-btn" onClick={onStart}>
+              Start Fight
+            </button>
+            <button type="button" className="secondary-btn" onClick={onOpenSettings}>
+              Settings
+            </button>
           </div>
-
-          <div className="picker-group">
-            <span className="picker-label">CPU Intelligence</span>
-            <div className="difficulty-picker" role="group" aria-label="CPU difficulty">
-              {Object.values(DIFFICULTIES).map((diff) => (
-                <button
-                  key={diff.id}
-                  type="button"
-                  className={`diff-btn ${difficultyId === diff.id ? "active" : ""}`}
-                  onClick={() => onSelectDifficulty(diff.id)}
-                >
-                  {diff.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <button type="button" className="primary-btn" onClick={onStart}>
-            Start Fight
-          </button>
         </div>
       </div>
     );
@@ -100,6 +72,9 @@ export function GameOverlay({
             </button>
             <button type="button" className="secondary-btn" onClick={onRestart}>
               Restart
+            </button>
+            <button type="button" className="secondary-btn" onClick={onOpenSettings}>
+              Settings
             </button>
           </div>
         </div>
@@ -128,6 +103,9 @@ export function GameOverlay({
             : "Draw"}
         </span>
         <h2>{heading}</h2>
+        <span className="outcome-rule-tag">
+          {formatOutcomeRuleLabel(outcome?.clashType)}
+        </span>
         <p className="overlay-reason">{outcome?.reason}</p>
 
         <div className="final-stats">
@@ -147,28 +125,14 @@ export function GameOverlay({
           </div>
         </div>
 
-        <div className="picker-group">
-          <span className="picker-label">Next Match Duration</span>
-          <div className="difficulty-picker" role="group" aria-label="Next match duration">
-            {Object.values(MATCH_DURATIONS).map((dur) => (
-              <button
-                key={dur.id}
-                type="button"
-                className={`diff-btn duration-btn ${
-                  durationId === dur.id ? "active" : ""
-                }`}
-                onClick={() => onSelectDuration(dur.id)}
-              >
-                <span className="dur-time">{dur.label}</span>
-                <span className="dur-sub">{dur.subtitle}</span>
-              </button>
-            ))}
-          </div>
+        <div className="overlay-actions">
+          <button type="button" className="primary-btn" onClick={onRestart}>
+            Play Again
+          </button>
+          <button type="button" className="secondary-btn" onClick={onOpenSettings}>
+            Settings
+          </button>
         </div>
-
-        <button type="button" className="primary-btn" onClick={onRestart}>
-          Play Again
-        </button>
       </div>
     </div>
   );

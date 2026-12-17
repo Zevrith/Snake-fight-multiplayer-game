@@ -62,7 +62,7 @@ test("head clash: shorter snake wins and equal lengths draw", () => {
   assert.equal(playerShorter.winner, "player");
   assert.equal(
     playerShorter.reason,
-    "Victory! Your shorter snake defeated the longer snake."
+    "Victory! Your shorter snake won the front head-to-head collision."
   );
 
   const cpuShorter = evaluateTickCollisions({
@@ -76,7 +76,7 @@ test("head clash: shorter snake wins and equal lengths draw", () => {
   assert.equal(cpuShorter.winner, "cpu");
   assert.equal(
     cpuShorter.reason,
-    "Defeat! CPU's shorter snake defeated your longer snake."
+    "Defeat! CPU's shorter snake won the front head-to-head collision."
   );
 
   const equalDraw = evaluateTickCollisions({
@@ -121,7 +121,61 @@ test("head-swap clash in same tick resolves with shorter snake winning", () => {
   assert.equal(swapResult.clashType, "head-clash");
 });
 
-test("body collisions end match immediately regardless of length with exact messages", () => {
+test("body collisions lose immediately regardless of length (only head-to-head lets shorter win)", () => {
+  // Shorter player hitting CPU body still loses
+  const shorterPlayerHitsCpuBody = evaluateTickCollisions({
+    cols: 30,
+    rows: 20,
+    playerWillEat: false,
+    cpuWillEat: false,
+    player: { body: [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }] },
+    cpu: {
+      body: [
+        { x: 11, y: 8 },
+        { x: 11, y: 9 },
+        { x: 11, y: 10 },
+        { x: 11, y: 11 },
+        { x: 11, y: 12 },
+      ],
+    },
+    nextPlayerHead: { x: 11, y: 10 },
+    nextCpuHead: { x: 11, y: 7 },
+  });
+  assert.equal(shorterPlayerHitsCpuBody.gameOver, true);
+  assert.equal(shorterPlayerHitsCpuBody.winner, "cpu");
+  assert.equal(
+    shorterPlayerHitsCpuBody.reason,
+    "Defeat! You collided with the CPU's body."
+  );
+
+  // Shorter CPU hitting player body still loses
+  const shorterCpuHitsPlayerBody = evaluateTickCollisions({
+    cols: 30,
+    rows: 20,
+    playerWillEat: false,
+    cpuWillEat: false,
+    player: {
+      body: [
+        { x: 10, y: 8 },
+        { x: 10, y: 9 },
+        { x: 10, y: 10 },
+        { x: 10, y: 11 },
+        { x: 10, y: 12 },
+      ],
+    },
+    cpu: { body: [{ x: 11, y: 10 }, { x: 12, y: 10 }, { x: 13, y: 10 }] },
+    nextPlayerHead: { x: 10, y: 7 },
+    nextCpuHead: { x: 10, y: 10 },
+  });
+  assert.equal(shorterCpuHitsPlayerBody.gameOver, true);
+  assert.equal(shorterCpuHitsPlayerBody.winner, "player");
+  assert.equal(
+    shorterCpuHitsPlayerBody.reason,
+    "Victory! CPU collided with your body."
+  );
+});
+
+test("longer or equal snake hitting opponent body loses immediately", () => {
   const cpuHitsPlayerBody = evaluateTickCollisions({
     cols: 30,
     rows: 20,
@@ -163,6 +217,17 @@ test("body collisions end match immediately regardless of length with exact mess
   assert.equal(playerHitsCpuBody.gameOver, true);
   assert.equal(playerHitsCpuBody.winner, "cpu");
   assert.equal(playerHitsCpuBody.reason, "Defeat! You collided with the CPU's body.");
+});
+
+test("speed options control tick elapsedMs independently of CPU AI difficulty", () => {
+  const turboState = createInitialGameState({
+    difficultyId: "light",
+    speedId: "turbo",
+    durationId: "quick",
+    status: "playing",
+  });
+  const afterTick = updateGame(turboState, { rng: () => 0.99 });
+  assert.equal(afterTick.remainingMs, 120_000 - 80);
 });
 
 test("timer expiration awards victory to longer snake or draw when equal", () => {
@@ -222,7 +287,35 @@ test("CPU AI protects head when longer and attacks player head when shorter", ()
   assert.notEqual(defensiveDir, "LEFT");
 
   // Shorter CPU at (12,10) moving LEFT intercepts longer player moving RIGHT into (11,10)
-  const attackDir = chooseCpuDirection({
+  for (const level of ["intense", "hard", "impossible"]) {
+    const attackDir = chooseCpuDirection({
+      cpu: {
+        body: [
+          { x: 12, y: 10 },
+          { x: 13, y: 10 },
+          { x: 14, y: 10 },
+        ],
+        direction: "LEFT",
+      },
+      player: {
+        body: [
+          { x: 10, y: 10 },
+          { x: 9, y: 10 },
+          { x: 8, y: 10 },
+          { x: 7, y: 10 },
+        ],
+        direction: "RIGHT",
+      },
+      apple: { x: 25, y: 2 },
+      cols: 30,
+      rows: 20,
+      difficultyId: level,
+    });
+    assert.equal(attackDir, "LEFT");
+  }
+
+  // Light AI still returns a valid safe move
+  const lightDir = chooseCpuDirection({
     cpu: {
       body: [
         { x: 12, y: 10 },
@@ -236,14 +329,41 @@ test("CPU AI protects head when longer and attacks player head when shorter", ()
         { x: 10, y: 10 },
         { x: 9, y: 10 },
         { x: 8, y: 10 },
-        { x: 7, y: 10 },
       ],
       direction: "RIGHT",
     },
-    apple: { x: 25, y: 2 },
+    apple: { x: 12, y: 5 },
     cols: 30,
     rows: 20,
-    difficultyId: "hard",
+    difficultyId: "light",
+    rng: () => 0.99,
   });
-  assert.equal(attackDir, "LEFT");
+  assert.equal(lightDir, "UP");
+
+  // Impossible shorter CPU avoids crashing into adjacent longer player body segment
+  const impossibleAvoidsBody = chooseCpuDirection({
+    cpu: {
+      body: [
+        { x: 11, y: 10 },
+        { x: 12, y: 10 },
+        { x: 13, y: 10 },
+      ],
+      direction: "LEFT",
+    },
+    player: {
+      body: [
+        { x: 10, y: 7 },
+        { x: 10, y: 8 },
+        { x: 10, y: 9 },
+        { x: 10, y: 10 },
+        { x: 10, y: 11 },
+      ],
+      direction: "UP",
+    },
+    apple: { x: 28, y: 18 },
+    cols: 30,
+    rows: 20,
+    difficultyId: "impossible",
+  });
+  assert.notEqual(impossibleAvoidsBody, "LEFT");
 });

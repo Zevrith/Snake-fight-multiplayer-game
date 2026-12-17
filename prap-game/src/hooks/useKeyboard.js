@@ -17,11 +17,35 @@ const KEY_TO_DIRECTION = {
 
 /**
  * Listens for keyboard controls (Arrows / WASD for steering, Space/P for pause/start,
- * R for quick restart).
+ * R for quick restart, Escape for settings).
  */
-export function useKeyboard({ onDirection, onTogglePause, onRestart, status }) {
+export function useKeyboard({
+  onDirection,
+  onTogglePause,
+  onRestart,
+  onToggleSettings,
+  status,
+  settingsOpen = false,
+  enabled = true,
+}) {
   useEffect(() => {
+    if (!enabled) {
+      return undefined;
+    }
+
     function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        if (onToggleSettings) {
+          event.preventDefault();
+          onToggleSettings();
+        }
+        return;
+      }
+
+      if (settingsOpen) {
+        return;
+      }
+
       const direction = KEY_TO_DIRECTION[event.key];
       if (direction) {
         event.preventDefault();
@@ -45,5 +69,13 @@ export function useKeyboard({ onDirection, onTogglePause, onRestart, status }) {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onDirection, onTogglePause, onRestart, status]);
+  }, [
+    onDirection,
+    onTogglePause,
+    onRestart,
+    onToggleSettings,
+    status,
+    settingsOpen,
+    enabled,
+  ]);
 }

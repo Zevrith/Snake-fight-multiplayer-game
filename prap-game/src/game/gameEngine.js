@@ -5,6 +5,7 @@ import {
   INITIAL_CPU_BODY,
   INITIAL_PLAYER_BODY,
   MATCH_DURATIONS,
+  SPEED_OPTIONS,
 } from "./constants.js";
 import { spawnApple } from "./apple.js";
 import { evaluateTickCollisions, evaluateTimeExpiration } from "./collision.js";
@@ -20,7 +21,8 @@ import {
  * Creates a fresh initial game state for a Player vs CPU Snake Fight match.
  */
 export function createInitialGameState({
-  difficultyId = "normal",
+  difficultyId = "intense",
+  speedId = "normal",
   durationId = "quick",
   status = "idle",
   rng = Math.random,
@@ -28,12 +30,15 @@ export function createInitialGameState({
   const playerBody = INITIAL_PLAYER_BODY.map((p) => ({ ...p }));
   const cpuBody = INITIAL_CPU_BODY.map((p) => ({ ...p }));
   const durationConfig = MATCH_DURATIONS[durationId] || MATCH_DURATIONS.quick;
+  const speedConfig = SPEED_OPTIONS[speedId] || SPEED_OPTIONS.normal;
+  const difficultyConfig = DIFFICULTIES[difficultyId] || DIFFICULTIES.intense;
 
   return {
     cols: GRID_COLS,
     rows: GRID_ROWS,
     status, // "idle" | "playing" | "paused" | "gameover"
-    difficultyId,
+    difficultyId: difficultyConfig.id,
+    speedId: speedConfig.id,
     durationId: durationConfig.id,
     durationMs: durationConfig.durationMs,
     remainingMs: durationConfig.durationMs,
@@ -59,7 +64,7 @@ export function createInitialGameState({
  * Central game engine update executed every tick in strict order:
  * 1. Calculate next positions
  * 2. Detect head-to-head collisions (shorter wins; equal draws)
- * 3. Detect body & wall collisions
+ * 3. Detect wall, self-body, and opponent-body collisions (attacker loses)
  * 4. Check apple collection & respawn
  * 5. Update arena state, lengths, scores, and remaining match time
  */
@@ -71,8 +76,8 @@ export function updateGame(state, options = {}) {
     return state;
   }
 
-  const difficulty = DIFFICULTIES[state.difficultyId] || DIFFICULTIES.normal;
-  const elapsedMs = deltaMs ?? difficulty.tickMs;
+  const speed = SPEED_OPTIONS[state.speedId] || SPEED_OPTIONS.normal;
+  const elapsedMs = deltaMs ?? speed.tickMs;
 
   // 1. Calculate next positions
   const { nextDirection: playerDir, remainingQueue } = resolveQueuedDirection(

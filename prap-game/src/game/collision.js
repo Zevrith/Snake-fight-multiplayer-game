@@ -53,6 +53,8 @@ export function evaluateTickCollisions({
   cols,
   rows,
 }) {
+  const playerLen = player.body.length;
+  const cpuLen = cpu.body.length;
   const playerWall = isOutOfBounds(nextPlayerHead, cols, rows);
   const cpuWall = isOutOfBounds(nextCpuHead, cols, rows);
 
@@ -62,14 +64,12 @@ export function evaluateTickCollisions({
 
   if (sameHeadCell || headSwap) {
     const clashPoint = nextPlayerHead;
-    const playerLen = player.body.length;
-    const cpuLen = cpu.body.length;
 
     if (playerLen < cpuLen) {
       return {
         gameOver: true,
         winner: "player",
-        reason: "Victory! Your shorter snake defeated the longer snake.",
+        reason: "Victory! Your shorter snake won the front head-to-head collision.",
         clashType: "head-clash",
         clashPoint,
         playerDead: false,
@@ -81,7 +81,7 @@ export function evaluateTickCollisions({
       return {
         gameOver: true,
         winner: "cpu",
-        reason: "Defeat! CPU's shorter snake defeated your longer snake.",
+        reason: "Defeat! CPU's shorter snake won the front head-to-head collision.",
         clashType: "head-clash",
         clashPoint,
         playerDead: true,

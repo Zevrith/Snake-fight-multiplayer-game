@@ -36,30 +36,73 @@ export const MATCH_DURATIONS = {
   },
 };
 
-export const DIFFICULTIES = {
-  easy: {
-    id: "easy",
-    label: "Casual",
-    tickMs: 165,
-    cpuMistakeRate: 0.24,
-    protectWhenLonger: false,
-    huntWhenShorter: false,
+export const SPEED_OPTIONS = {
+  slow: {
+    id: "slow",
+    label: "Slow",
+    subtitle: "Relaxed pace",
+    tickMs: 175,
   },
   normal: {
     id: "normal",
-    label: "Smart",
+    label: "Normal",
+    subtitle: "Balanced pace",
     tickMs: 135,
-    cpuMistakeRate: 0.05,
+  },
+  fast: {
+    id: "fast",
+    label: "Fast",
+    subtitle: "Arcade speed",
+    tickMs: 105,
+  },
+  turbo: {
+    id: "turbo",
+    label: "Turbo",
+    subtitle: "Lightning reflexes",
+    tickMs: 80,
+  },
+};
+
+export const DIFFICULTIES = {
+  light: {
+    id: "light",
+    label: "Light",
+    subtitle: "Forgiving CPU, focuses on apples",
+    cpuMistakeRate: 0.28,
+    protectWhenLonger: false,
+    huntWhenShorter: false,
+    huntRange: 0,
+    lookaheadDepth: 0,
+  },
+  intense: {
+    id: "intense",
+    label: "Intense",
+    subtitle: "Smart dodging & head-clash counterplay",
+    cpuMistakeRate: 0.06,
     protectWhenLonger: true,
     huntWhenShorter: true,
+    huntRange: 4,
+    lookaheadDepth: 1,
   },
   hard: {
     id: "hard",
-    label: "Ruthless",
-    tickMs: 108,
+    label: "Hard",
+    subtitle: "Aggressive hunter with space awareness",
     cpuMistakeRate: 0,
     protectWhenLonger: true,
     huntWhenShorter: true,
+    huntRange: 9,
+    lookaheadDepth: 1,
+  },
+  impossible: {
+    id: "impossible",
+    label: "Impossible",
+    subtitle: "Relentless grandmaster interception & defense",
+    cpuMistakeRate: 0,
+    protectWhenLonger: true,
+    huntWhenShorter: true,
+    huntRange: Infinity,
+    lookaheadDepth: 2,
   },
 };
 

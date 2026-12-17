@@ -23,11 +23,12 @@ function buildBodyObstacles(cpuBody, playerBody) {
 }
 
 /**
- * Computes cells the player's head could step into on the current tick.
+ * Computes cells the player's head could step into within `steps` moves.
  */
-function buildPlayerHeadThreatCells(player, cols, rows) {
+function buildPlayerHeadThreatCells(player, cols, rows, steps = 1) {
   const threats = new Set();
   const playerHead = player.body[0];
+  const frontier = [];
 
   for (const dirName of DIRECTION_NAMES) {
     if (isOppositeDirection(player.direction, dirName)) {
@@ -36,6 +37,21 @@ function buildPlayerHeadThreatCells(player, cols, rows) {
     const next = getNextHead(playerHead, dirName);
     if (!isOutOfBounds(next, cols, rows)) {
       threats.add(pointKey(next));
+      frontier.push({ point: next, dir: dirName });
+    }
+  }
+
+  if (steps >= 2) {
+    for (const item of frontier) {
+      for (const dirName of DIRECTION_NAMES) {
+        if (isOppositeDirection(item.dir, dirName)) {
+          continue;
+        }
+        const next2 = getNextHead(item.point, dirName);
+        if (!isOutOfBounds(next2, cols, rows)) {
+          threats.add(pointKey(next2));
+        }
+      }
     }
   }
 
@@ -128,11 +144,11 @@ function countReachableCells(start, blocked, cols, rows, maxCount) {
 }
 
 /**
- * Chooses the CPU snake's next movement direction under the shorter-wins clash rules:
+ * Chooses the CPU snake's next movement direction under the shorter-wins head-to-head rules:
  * - When CPU is longer or equal: protects its head from player head-threat cells
- *   and seeks apples via BFS to preserve its timer length lead.
- * - When CPU is strictly shorter: can opportunistically strike the longer player's
- *   predicted head cell for an instant clash win, or race for apples.
+ *   and avoids player's body while seeking apples via BFS to preserve its lead.
+ * - When CPU is strictly shorter: a front head-to-head collision wins immediately,
+ *   while hitting the player's body still loses, so higher AI tiers hunt the player's head safely.
  */
 export function chooseCpuDirection({
   cpu,
@@ -140,10 +156,10 @@ export function chooseCpuDirection({
   apple,
   cols,
   rows,
-  difficultyId = "normal",
+  difficultyId = "intense",
   rng = Math.random,
 }) {
-  const difficulty = DIFFICULTIES[difficultyId] || DIFFICULTIES.normal;
+  const difficulty = DIFFICULTIES[difficultyId] || DIFFICULTIES.intense;
   const cpuHead = cpu.body[0];
   const playerHead = player.body[0];
   const playerNextPredicted = getNextHead(playerHead, player.direction);
@@ -152,7 +168,9 @@ export function chooseCpuDirection({
     (dirName) => !isOppositeDirection(cpu.direction, dirName)
   );
 
+  const cpuIsShorter = cpu.body.length < player.body.length;
   const hardObstacles = buildBodyObstacles(cpu.body, player.body);
+
   const safeMoves = validDirs.filter((dirName) => {
     const next = getNextHead(cpuHead, dirName);
     return !isOutOfBounds(next, cols, rows) && !hardObstacles.has(pointKey(next));
@@ -162,36 +180,54 @@ export function chooseCpuDirection({
     return cpu.direction;
   }
 
-  const cpuIsShorter = cpu.body.length < player.body.length;
   const shouldProtectHead = difficulty.protectWhenLonger && !cpuIsShorter;
-  const threatCells = shouldProtectHead
-    ? buildPlayerHeadThreatCells(player, cols, rows)
+  const threatCells1 = shouldProtectHead
+    ? buildPlayerHeadThreatCells(player, cols, rows, 1)
     : new Set();
+  const threatCells2 =
+    shouldProtectHead && difficulty.lookaheadDepth >= 2
+      ? buildPlayerHeadThreatCells(player, cols, rows, 2)
+      : new Set();
 
   const clashSafeMoves = safeMoves.filter((dirName) => {
     const next = getNextHead(cpuHead, dirName);
-    return !threatCells.has(pointKey(next));
+    return !threatCells1.has(pointKey(next));
   });
 
-  const candidateMoves = clashSafeMoves.length > 0 ? clashSafeMoves : safeMoves;
+  const deepSafeMoves =
+    threatCells2.size > 0
+      ? clashSafeMoves.filter((dirName) => {
+          const next = getNextHead(cpuHead, dirName);
+          return !threatCells2.has(pointKey(next));
+        })
+      : clashSafeMoves;
 
-  // When CPU is strictly shorter, it wins any head-to-head collision.
-  if (difficulty.huntWhenShorter && cpuIsShorter) {
-    // Immediate 1-step intercept onto player's predicted next head cell.
-    if (!isOutOfBounds(playerNextPredicted, cols, rows)) {
-      for (const dirName of candidateMoves) {
-        const next = getNextHead(cpuHead, dirName);
-        if (isSamePoint(next, playerNextPredicted)) {
-          return dirName;
-        }
+  const candidateMoves =
+    deepSafeMoves.length > 0
+      ? deepSafeMoves
+      : clashSafeMoves.length > 0
+      ? clashSafeMoves
+      : safeMoves;
+
+  // When CPU is strictly shorter, intercepting the longer snake's head wins immediately.
+  if (difficulty.huntWhenShorter && cpuIsShorter && !isOutOfBounds(playerNextPredicted, cols, rows)) {
+    // 1. Immediate 1-step winning head-to-head intercept onto player's predicted head.
+    for (const dirName of candidateMoves) {
+      const next = getNextHead(cpuHead, dirName);
+      if (isSamePoint(next, playerNextPredicted)) {
+        return dirName;
       }
     }
 
-    // On Ruthless, actively hunt the longer player's head if closer than the apple.
-    if (difficulty.id === "hard" && !isOutOfBounds(playerNextPredicted, cols, rows)) {
+    // 2. Multi-step head-to-head hunt on Hard and Impossible.
+    if (difficulty.huntRange > 0) {
       const distToHead = manhattanDistance(cpuHead, playerNextPredicted);
       const distToApple = apple ? manhattanDistance(cpuHead, apple) : Infinity;
-      if (distToHead <= 6 && distToHead <= distToApple) {
+      const shouldChase =
+        distToHead <= difficulty.huntRange &&
+        (difficulty.id === "impossible" || distToHead <= distToApple + 1);
+
+      if (shouldChase) {
         const huntDir = findBfsFirstDirection(
           cpuHead,
           playerNextPredicted,
@@ -213,9 +249,15 @@ export function chooseCpuDirection({
     return candidateMoves[idx];
   }
 
+  const minSafeSpace =
+    difficulty.id === "impossible"
+      ? Math.min(cpu.body.length + 4, 14)
+      : Math.min(cpu.body.length, 10);
+
   // 1. When protecting head (longer/equal), try clash-safe BFS path to the apple.
   if (shouldProtectHead && apple) {
-    const blockedWithThreats = new Set([...hardObstacles, ...threatCells]);
+    const activeThreats = deepSafeMoves.length > 0 ? threatCells2 : threatCells1;
+    const blockedWithThreats = new Set([...hardObstacles, ...activeThreats]);
     const safeBfsDir = findBfsFirstDirection(
       cpuHead,
       apple,
@@ -231,15 +273,15 @@ export function chooseCpuDirection({
         blockedWithThreats,
         cols,
         rows,
-        cpu.body.length + 6
+        cpu.body.length + 8
       );
-      if (space >= Math.min(cpu.body.length, 10) || candidateMoves.length === 1) {
+      if (space >= minSafeSpace || candidateMoves.length === 1) {
         return safeBfsDir;
       }
     }
   }
 
-  // 2. Standard BFS path to the apple avoiding bodies and walls.
+  // 2. Standard BFS path to the apple avoiding obstacles.
   if (apple) {
     const bfsDir = findBfsFirstDirection(
       cpuHead,
@@ -256,9 +298,9 @@ export function chooseCpuDirection({
         hardObstacles,
         cols,
         rows,
-        cpu.body.length + 6
+        cpu.body.length + 8
       );
-      if (space >= Math.min(cpu.body.length, 10) || candidateMoves.length === 1) {
+      if (space >= minSafeSpace || candidateMoves.length === 1) {
         return bfsDir;
       }
     }
@@ -273,8 +315,9 @@ export function chooseCpuDirection({
     const next = getNextHead(cpuHead, dirName);
     const space = countReachableCells(next, hardObstacles, cols, rows, spaceLimit);
     const appleDist = apple ? manhattanDistance(next, apple) : 0;
-    const isThreat = threatCells.has(pointKey(next)) ? 1 : 0;
-    const score = space * 100 - appleDist - isThreat * 500;
+    const isThreat1 = threatCells1.has(pointKey(next)) ? 1 : 0;
+    const isThreat2 = threatCells2.has(pointKey(next)) ? 1 : 0;
+    const score = space * 100 - appleDist - isThreat1 * 800 - isThreat2 * 250;
 
     if (score > bestScore) {
       bestScore = score;

@@ -1,15 +1,17 @@
-import { DIFFICULTIES, MATCH_DURATIONS } from "../game/constants.js";
+import { DIFFICULTIES, MATCH_DURATIONS, SPEED_OPTIONS } from "../game/constants.js";
 
 /**
- * Bottom toolbar with match controls, timer duration selector, difficulty switcher,
+ * Bottom toolbar with match controls, timer duration, speed options, CPU AI switcher,
  * sound toggle, keyboard hints, and touch-friendly directional pad.
  */
 export function ControlsBar({
   status,
   difficultyId,
+  speedId,
   durationId,
   soundEnabled,
   onSelectDifficulty,
+  onSelectSpeed,
   onSelectDuration,
   onTogglePause,
   onRestart,
@@ -68,7 +70,21 @@ export function ControlsBar({
           ))}
         </div>
 
-        <div className="difficulty-inline" role="group" aria-label="Difficulty">
+        <div className="difficulty-inline" role="group" aria-label="Snake speed">
+          <span className="ctrl-label">Speed:</span>
+          {Object.values(SPEED_OPTIONS).map((spd) => (
+            <button
+              key={spd.id}
+              type="button"
+              className={`pill-btn ${speedId === spd.id ? "active" : ""}`}
+              onClick={() => onSelectSpeed(spd.id)}
+            >
+              {spd.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="difficulty-inline" role="group" aria-label="CPU Intelligence">
           <span className="ctrl-label">CPU AI:</span>
           {Object.values(DIFFICULTIES).map((diff) => (
             <button
@@ -85,8 +101,8 @@ export function ControlsBar({
 
       <div className="controls-bottom">
         <div className="hints">
-          <span>Move: <kbd>WASD</kbd> or <kbd>Arrows</kbd></span>
-          <span>Pause/Start: <kbd>Space</kbd></span>
+          <span>Move: <kbd>WASD</kbd> / <kbd>Arrows</kbd></span>
+          <span>Pause: <kbd>Space</kbd></span>
           <span>Restart: <kbd>R</kbd></span>
         </div>
 
